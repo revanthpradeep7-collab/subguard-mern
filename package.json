@@ -1,0 +1,19 @@
+{
+  "name": "subguard-mern",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SubGuard - Full-stack MERN subscription and renewal tracker",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "dev:server": "npm --prefix server run dev",
+    "dev:server:memory": "npm --prefix server run dev:memory",
+    "dev:client": "npm --prefix client run dev",
+    "seed": "npm --prefix server run seed",
+    "test": "npm --prefix server test",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server start"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
