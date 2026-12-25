@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import {
   BILLING_CYCLES,
@@ -24,6 +24,42 @@ export function SubscriptionModal({ isOpen, initialData, onClose, onSubmit, subm
   const [form, setForm] = useState(DEFAULT_FORM);
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
+
+  const firstInputRef = useRef(null);
+  const previousActiveElementRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  const submittingRef = useRef(submitting);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    submittingRef.current = submitting;
+  }, [submitting]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    previousActiveElementRef.current = document.activeElement;
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !submittingRef.current) {
+        onCloseRef.current();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    if (firstInputRef.current instanceof HTMLElement) {
+      firstInputRef.current.focus();
+    }
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previousActiveElementRef.current instanceof HTMLElement) {
+        previousActiveElementRef.current.focus();
+      }
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -66,15 +102,38 @@ export function SubscriptionModal({ isOpen, initialData, onClose, onSubmit, subm
   const validate = () => {
     const nextErrors = {};
     if (!form.name.trim()) nextErrors.name = 'Subscription name is required.';
-    const amountNum = Number(form.amount);
-    if (!form.amount || Number.isNaN(amountNum) || amountNum <= 0) {
+
+    // Amount validation: reject non-numeric, infinite, zero, negative, >1M, and >2 decimal places
+    const rawAmount = form.amount;
+    if (!rawAmount || rawAmount.trim() === '') {
       nextErrors.amount = 'Enter a valid amount greater than 0.';
+    } else {
+      const amountNum = Number(rawAmount);
+      if (
+        Number.isNaN(amountNum) ||
+        !isFinite(amountNum) ||
+        amountNum <= 0 ||
+        amountNum > 1000000 ||
+        // Reject more than 2 decimal places
+        rawAmount.split('.')[1] && rawAmount.split('.')[1].length > 2
+      ) {
+        nextErrors.amount = 'Enter a valid amount greater than 0 and at most 1,000,000 with up to 2 decimal places.';
+      }
     }
+
     if (!form.nextRenewalDate) nextErrors.nextRenewalDate = 'Select a next renewal date.';
-    const reminderNum = Number(form.reminderDays);
-    if (Number.isNaN(reminderNum) || reminderNum < 0 || reminderNum > 90) {
-      nextErrors.reminderDays = 'Reminder days must be between 0 and 90.';
+
+    // Reminder validation: reject empty field; allow 0 to 90
+    const rawReminder = form.reminderDays;
+    if (rawReminder === undefined || rawReminder === '' || rawReminder === null) {
+      nextErrors.reminderDays = 'Enter a reminder window between 0 and 90 days.';
+    } else {
+      const reminderNum = Number(rawReminder);
+      if (Number.isNaN(reminderNum) || reminderNum < 0 || reminderNum > 90) {
+        nextErrors.reminderDays = 'Enter a reminder window between 0 and 90 days.';
+      }
     }
+
     if (form.websiteUrl.trim()) {
       try {
         const parsed = new URL(form.websiteUrl.trim());
@@ -144,7 +203,7 @@ export function SubscriptionModal({ isOpen, initialData, onClose, onSubmit, subm
         <form onSubmit={handleSubmit} noValidate>
           <div className="modal-body">
             {serverError && (
-              <div className="alert-banner danger" style={{ marginBottom: '1rem' }}>
+              <div className="alert-banner danger" role="alert" style={{ marginBottom: '1rem' }}>
                 <span>{serverError}</span>
               </div>
             )}
@@ -153,14 +212,21 @@ export function SubscriptionModal({ isOpen, initialData, onClose, onSubmit, subm
               <div className="form-field">
                 <label htmlFor="sub-name">Service name *</label>
                 <input
+                  ref={firstInputRef}
                   id="sub-name"
                   className={`input ${errors.name ? 'error' : ''}`}
                   placeholder="e.g. GitHub Pro"
                   value={form.name}
                   onChange={(e) => setField('name', e.target.value)}
                   maxLength={80}
+                  aria-invalid={errors.name ? true : undefined}
+                  aria-describedby={errors.name ? 'sub-name-error' : undefined}
                 />
-                {errors.name && <span className="field-error">{errors.name}</span>}
+                {errors.name && (
+                  <span id="sub-name-error" className="field-error">
+                    {errors.name}
+                  </span>
+                )}
               </div>
 
               <div className="form-field">
@@ -186,8 +252,14 @@ export function SubscriptionModal({ isOpen, initialData, onClose, onSubmit, subm
                   placeholder="0.00"
                   value={form.amount}
                   onChange={(e) => setField('amount', e.target.value)}
+                  aria-invalid={errors.amount ? true : undefined}
+                  aria-describedby={errors.amount ? 'sub-amount-error' : undefined}
                 />
-                {errors.amount && <span className="field-error">{errors.amount}</span>}
+                {errors.amount && (
+                  <span id="sub-amount-error" className="field-error">
+                    {errors.amount}
+                  </span>
+                )}
               </div>
 
               <div className="form-field">
@@ -246,9 +318,13 @@ export function SubscriptionModal({ isOpen, initialData, onClose, onSubmit, subm
                   className={`input ${errors.nextRenewalDate ? 'error' : ''}`}
                   value={form.nextRenewalDate}
                   onChange={(e) => setField('nextRenewalDate', e.target.value)}
+                  aria-invalid={errors.nextRenewalDate ? true : undefined}
+                  aria-describedby={errors.nextRenewalDate ? 'sub-date-error' : undefined}
                 />
                 {errors.nextRenewalDate && (
-                  <span className="field-error">{errors.nextRenewalDate}</span>
+                  <span id="sub-date-error" className="field-error">
+                    {errors.nextRenewalDate}
+                  </span>
                 )}
               </div>
 
@@ -262,9 +338,13 @@ export function SubscriptionModal({ isOpen, initialData, onClose, onSubmit, subm
                   className={`input ${errors.reminderDays ? 'error' : ''}`}
                   value={form.reminderDays}
                   onChange={(e) => setField('reminderDays', e.target.value)}
+                  aria-invalid={errors.reminderDays ? true : undefined}
+                  aria-describedby={errors.reminderDays ? 'sub-reminder-error' : undefined}
                 />
                 {errors.reminderDays && (
-                  <span className="field-error">{errors.reminderDays}</span>
+                  <span id="sub-reminder-error" className="field-error">
+                    {errors.reminderDays}
+                  </span>
                 )}
               </div>
 
@@ -277,8 +357,14 @@ export function SubscriptionModal({ isOpen, initialData, onClose, onSubmit, subm
                   placeholder="https://example.com/billing"
                   value={form.websiteUrl}
                   onChange={(e) => setField('websiteUrl', e.target.value)}
+                  aria-invalid={errors.websiteUrl ? true : undefined}
+                  aria-describedby={errors.websiteUrl ? 'sub-url-error' : undefined}
                 />
-                {errors.websiteUrl && <span className="field-error">{errors.websiteUrl}</span>}
+                {errors.websiteUrl && (
+                  <span id="sub-url-error" className="field-error">
+                    {errors.websiteUrl}
+                  </span>
+                )}
               </div>
 
               <div className="form-field full">
@@ -290,7 +376,14 @@ export function SubscriptionModal({ isOpen, initialData, onClose, onSubmit, subm
                   value={form.notes}
                   onChange={(e) => setField('notes', e.target.value)}
                   maxLength={500}
+                  aria-invalid={errors.notes ? true : undefined}
+                  aria-describedby={errors.notes ? 'sub-notes-error' : undefined}
                 />
+                {errors.notes && (
+                  <span id="sub-notes-error" className="field-error">
+                    {errors.notes}
+                  </span>
+                )}
               </div>
             </div>
           </div>

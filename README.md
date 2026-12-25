@@ -20,7 +20,7 @@ It normalizes mixed billing cycles (weekly, monthly, quarterly, yearly) into a s
 - **Search, multi-facet filtering & sorting** — Debounced search across name, provider, and notes; filter by status, category, and billing cycle; sort by renewal date, amount, name, or creation date.
 - **Budget & currency preferences** — Customize display name, monthly budget target, and preferred currency (`USD`, `INR`, `EUR`, `GBP`, `CAD`, `AUD`).
 - **Safe CSV export** — RFC 4180-quoted export with formula-injection protection (neutralizing leading `=`, `+`, `-`, `@`, `\t`, `\r`).
-- **Validation & error handling** — Schema validation via `zod` on every request, Mongoose validation fallback, centralized Express error handler (`400`/`401`/`404`/`409`/`500`), React ErrorBoundary, and inline form feedback.
+- **Validation & error handling** — Request schema validation via `zod`, Mongoose validation fallback, centralized Express error handler (`400`/`401`/`404`/`409`/`500`), React ErrorBoundary, and inline form feedback.
 
 ---
 
@@ -68,10 +68,10 @@ subguard-mern/
 
 ```mermaid
 flowchart LR
-  UI["React + Vite Client\n(:5173)"] -- "HTTP /api/* + Bearer JWT" --> API["Express.js REST API\n(:5000)"]
-  API --> MW["Middleware\n(Helmet, CORS, Rate Limit,\nZod Validation, JWT Auth)"]
-  MW --> CTRL["Controllers\n(Auth & Subscriptions)"]
-  CTRL --> DB[("MongoDB\n(Users & Subscriptions)")]
+  UI["React + Vite Client<br/>(:5173)"] -- "HTTP /api/* + Bearer JWT" --> API["Express.js REST API<br/>(:5000)"]
+  API --> MW["Middleware<br/>(Helmet, CORS, Rate Limit,<br/>Zod Validation, JWT Auth)"]
+  MW --> CTRL["Controllers<br/>(Auth & Subscriptions)"]
+  CTRL --> DB[("MongoDB<br/>(Users & Subscriptions)")]
 ```
 
 ### API Endpoints
@@ -97,7 +97,7 @@ flowchart LR
 ## Installation & Execution
 
 ### Prerequisites
-- **Node.js** `>= 18.0.0` (tested on Node `v22`)
+- **Node.js** `>= 20.19.0`
 - **npm** `>= 9`
 - **MongoDB** (Atlas connection string or local `mongod`), *or* use the zero-setup in-memory mode below for quick local evaluation.
 
@@ -151,18 +151,9 @@ npm run dev:client
 
 ---
 
-## Screenshots / Demonstration
-
-> **TODO before submission:** Run the app locally and add 2–3 screenshots (or a short Loom/GIF demo link) in a `docs/screenshots/` folder:
-> 1. `login.png` — Sign-in screen with demo credentials box
-> 2. `dashboard.png` — Overview KPIs, category breakdown, upcoming renewals, and alerts
-> 3. `modal.png` — Add/Edit subscription modal with inline validation
-
----
-
 ## Testing
 
-Run the automated backend unit and integration test suite (`8 pass, 0 fail` verified against MongoDB 7.0.24):
+Run the automated backend unit and integration tests (8 of 8 passing):
 
 ```bash
 npm test
@@ -185,43 +176,67 @@ What is covered:
 - **No live payment-card sync:** Subscriptions are entered manually or via CSV export/review (no bank/Plaid integration).
 - **Local in-memory demo mode is ephemeral:** When running `npm run dev:server:memory`, changes reset on server restart; use a persistent MongoDB URI for saved state.
 - **Client-side E2E tests:** Automated tests currently cover backend utilities and REST endpoints; UI workflows should also be verified manually or extended with Playwright/Cypress.
+- **Past renewal dates:** The subscription form accepts dates in the past.
+- **Default renewal date:** It is calculated in UTC, so in India it shows the previous day between midnight and 5:30 AM.
+- **Form feedback:** Focus does not move to the first invalid field, and the 300-character URL limit is only checked by the server.
+- **Older amounts:** A saved amount with more than two decimals must be corrected before the subscription can be edited.
 - **JWT storage:** The access token is stored in `localStorage` for straightforward SPA/API decoupling; a production deployment serving API and UI from the same site could migrate to `HttpOnly; Secure; SameSite` cookies.
 
 ---
 
-## Code0 Usage Experience (Complete Before Submission)
+## Code0 Usage Experience 
+1.#### Activity 1 — MongoDB Aggregation Pipeline Review
 
-> **Important:** The assessment requires documenting **3–5 real development activities** where you used the [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0). Open this project in VS Code with Code0 installed, run 3–5 focused tasks below (or your own), independently verify the results, and replace each placeholder with your actual experience before pushing to GitHub.
+- **File:** `server/src/controllers/subscriptionController.js`
+- **How Code0 helped:** Used Code0 to review the MongoDB aggregation pipeline, including billing-cycle normalization, category-wise spending, status counts, empty datasets, rounding precision, and aggregation performance.
+- **What I independently verified:** Inspected the `getSummary` function and confirmed that weekly, quarterly, and yearly subscriptions are normalized into monthly equivalents. Verified that spending is grouped by category and rounded after aggregation. Also identified that trial subscriptions are excluded from monthly spending and that `toMonthlyAmount()` is used in CSV export rather than the summary calculation.
+- **Final outcome:** Retained the existing aggregation implementation after reviewing its behavior. Identified opportunities for further improvement, including validation of billing cycles and possible aggregation optimization.
 
-### Suggested Activities to Perform & Document
+2.#### Activity 2 — Renewal Date and Billing Cycle Edge-Case Review
 
-1. **Activity 1 — MongoDB Aggregation Pipeline Review**
-   - **File:** `server/src/controllers/subscriptionController.js` (`getSummary`)
-   - **Prompt idea:** *"Review the MongoDB aggregation pipeline for normalizing weekly/quarterly/yearly billing cycles. Check for edge cases with empty datasets, rounding precision, or index usage."*
-   - **How Code0 helped:** `[Describe what Code0 suggested or flagged]`
-   - **What I independently verified:** `[e.g., checked npm test summary assertions and MongoDB explain/manual calculation]`
-   - **Final outcome:** `[Keep / modified code and why]`
+- **File:** `server/src/utils/billing.js`
+- **How Code0 helped:** Used Code0 to review the `advanceRenewalDate()` function for monthly, weekly, quarterly, and yearly billing cycles, including month-end dates, leap years, and UTC handling.
+- **What I independently verified:** Inspected the implementation and confirmed that month-based renewals use a clamping mechanism to prevent invalid dates, weekly renewals add seven UTC days, and date calculations use UTC methods to avoid local daylight-saving changes. Also identified that invalid dates are not explicitly validated and unknown billing cycles default to monthly.
+- **Final outcome:** Retained the existing implementation after reviewing its date-handling behavior. Identified possible future improvements, including input validation and documenting whether renewal dates should retain the original day after month-end clamping.
 
-2. **Activity 2 — Date Arithmetic & Renewal Edge Cases**
-   - **File:** `server/src/utils/billing.js` (`advanceRenewalDate`)
-   - **Prompt idea:** *"Analyze `advanceRenewalDate` for DST transitions, Jan 31 → Feb 28/29 clamping, and leap-year yearly renewals. Suggest any cleaner edge-case handling or extra unit tests."*
-   - **How Code0 helped:** `[Describe Code0 output]`
-   - **What I independently verified:** `[e.g., ran unit tests with 2024-02-29 and 2025-01-31]`
-   - **Final outcome:** `[Resulting change or confirmation]`
+3.### Activity 3 — Frontend Form Validation and Accessibility Review
 
-3. **Activity 3 — Frontend Form Validation & Accessibility Audit**
-   - **File:** `client/src/components/SubscriptionModal.jsx`
-   - **Prompt idea:** *"Audit the add/edit subscription modal for accessibility (keyboard Escape close, focus trapping, ARIA labels) and client/server validation alignment."*
-   - **How Code0 helped:** `[Describe Code0 suggestions]`
-   - **What I independently verified:** `[e.g., tested invalid URLs, empty fields, keyboard navigation in browser]`
-   - **Final outcome:** `[Improvements implemented]`
+- **File reviewed and updated:** `client/src/components/SubscriptionModal.jsx`
 
-4. **Activity 4 — Security & Error-Handling Check**
-   - **Files:** `server/src/middleware/errorHandler.js`, `server/src/controllers/subscriptionController.js`
-   - **Prompt idea:** *"Review `escapeRegex`, `escapeCsvCell`, and the centralized error handler for potential ReDoS, CSV injection, or leaking stack traces in production."*
-   - **How Code0 helped:** `[Describe Code0 feedback]`
-   - **What I independently verified:** `[e.g., tested CSV output opening safely and verified NODE_ENV=production behavior]`
-   - **Final outcome:** `[Final change or verification summary]`
+**How Code0 helped:**
+- Reviewed the subscription form's validation, error messages and accessibility.
+- Implemented the requested validation and accessibility improvements.
+- Re-checked the changes against the review and fixed remaining gaps.
+- Ran behavior checks in a simulated browser and a production build.
+
+**Changes made:**
+- Empty reminder-days values are now rejected, and only whole numbers from 0 to 90 are accepted.
+- Amounts must be greater than 0 and at most 1,000,000, with no more than two decimal places. Exponent notation is rejected.
+- Field errors are linked to their inputs using `aria-invalid` and `aria-describedby`.
+- The server error message now uses `role="alert"`.
+- The first field receives focus when the modal opens, and focus returns to the previous element on close.
+- Tab and Shift+Tab stay within the modal.
+- Escape closes the modal except while saving, and the close button is disabled during saving.
+
+**Verification:**
+- Simulated-browser (jsdom) checks covered amount and reminder validation, error linking, Escape, Tab wrapping and focus restoration.
+- The production build succeeded on a temporary client copy, with the local `subguard-mern` dependency removed.
+- All 8 server tests passed locally using `npm test` (3 billing utility tests and 5 API integration tests). These do not cover the frontend modal.
+- Manual browser testing completed for keyboard navigation, focus handling and form validation.
+
+**Remaining items:**
+- Past renewal dates are still accepted.
+- The default renewal date can be a day behind in India between midnight and 5:30 AM, because it is calculated in UTC.
+- The website URL input does not enforce the server's 300-character limit.
+- The reminder error message does not mention that a whole number is required.
+- Focus does not move to the first invalid field after a failed submit.
+- A saved amount with more than two decimals must be corrected before the subscription can be edited.
+- Dropdown values and the saving state are not checked in the form's own submit logic.
+- Screen reader testing is pending.
+
+**Outcome:**
+- The requested improvements were implemented, the server tests passed and manual browser testing was completed. The remaining items are still open.
+
 
 ---
 
