@@ -24,6 +24,15 @@ It normalizes mixed billing cycles (weekly, monthly, quarterly, yearly) into a s
 
 ---
 
+## Screenshots
+
+![Login](doc/screenshots/Login.png)
+![Dashboard](doc/screenshots/Dashboard.png)
+![New subscription](doc/screenshots/New%20subscription.png)
+![Subscription form](doc/screenshots/Subscription%20form.png)
+
+---
+
 ## Technologies Used
 
 | Layer | Technologies |
@@ -184,20 +193,23 @@ What is covered:
 
 ---
 
-## Code0 Usage Experience 
-1.#### Activity 1 — MongoDB Aggregation Pipeline Review
+## AI Development Experience
+
+Code0 was used to review application code, including data aggregation, date handling and the subscription form. Claude was used for follow-up fixes and checks, as noted in Activity 3.
+
+### Activity 1 — MongoDB Aggregation Pipeline Review
 
 - **File:** `server/src/controllers/subscriptionController.js`
-- **How Code0 helped:** Used Code0 to review the MongoDB aggregation pipeline, including billing-cycle normalization, category-wise spending, status counts, empty datasets, rounding precision, and aggregation performance.
-- **What I independently verified:** Inspected the `getSummary` function and confirmed that weekly, quarterly, and yearly subscriptions are normalized into monthly equivalents. Verified that spending is grouped by category and rounded after aggregation. Also identified that trial subscriptions are excluded from monthly spending and that `toMonthlyAmount()` is used in CSV export rather than the summary calculation.
-- **Final outcome:** Retained the existing aggregation implementation after reviewing its behavior. Identified opportunities for further improvement, including validation of billing cycles and possible aggregation optimization.
+- **How Code0 helped:** Reviewed the aggregation pipeline, including billing-cycle normalization, category spending, status counts, empty datasets, rounding and performance.
+- **What I independently verified:** In `getSummary`, weekly, quarterly and yearly subscriptions are converted to monthly equivalents, spending is grouped by category and rounded after aggregation, and trials are excluded from monthly spend. `toMonthlyAmount()` is used in CSV export rather than in the summary.
+- **Outcome:** Kept the existing implementation and noted possible improvements to billing-cycle validation and aggregation performance.
 
-2.#### Activity 2 — Renewal Date and Billing Cycle Edge-Case Review
+### Activity 2 — Renewal Date Edge-Case Review
 
 - **File:** `server/src/utils/billing.js`
-- **How Code0 helped:** Used Code0 to review the `advanceRenewalDate()` function for monthly, weekly, quarterly, and yearly billing cycles, including month-end dates, leap years, and UTC handling.
-- **What I independently verified:** Inspected the implementation and confirmed that month-based renewals use a clamping mechanism to prevent invalid dates, weekly renewals add seven UTC days, and date calculations use UTC methods to avoid local daylight-saving changes. Also identified that invalid dates are not explicitly validated and unknown billing cycles default to monthly.
-- **Final outcome:** Retained the existing implementation after reviewing its date-handling behavior. Identified possible future improvements, including input validation and documenting whether renewal dates should retain the original day after month-end clamping.
+- **How Code0 helped:** Reviewed `advanceRenewalDate()` for each billing cycle, including month-end dates, leap years and UTC handling.
+- **What I independently verified:** Monthly-based renewals clamp to valid dates, weekly renewals add seven days, and calculations use UTC methods. Invalid dates are not explicitly checked, and unknown billing cycles default to monthly.
+- **Outcome:** Kept the existing implementation and noted input validation as a future improvement.
 
 3.### Activity 3 — Frontend Form Validation and Accessibility Review
 
@@ -236,8 +248,6 @@ What is covered:
 
 **Outcome:**
 - The requested improvements were implemented, the server tests passed and manual browser testing was completed. The remaining items are still open.
-
-
 ---
 
 ## License
